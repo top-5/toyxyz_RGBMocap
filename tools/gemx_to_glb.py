@@ -132,6 +132,13 @@ def main():
     buf = Buffer()
     R = remap if remap is not None else np.arange(len(bind_vertices))
     pos = buf.add(bind_vertices[R].astype(np.float32), 5126, "VEC3", 34962, minmax=True)
+    tri = rig["faces"].astype(np.int64)  # smooth normals on the SOMA topology (UV seams share them), area weighted
+    fn = np.cross(bind_vertices[tri[:, 1]] - bind_vertices[tri[:, 0]], bind_vertices[tri[:, 2]] - bind_vertices[tri[:, 0]])
+    vn = np.zeros_like(bind_vertices)
+    for k in range(3):
+        np.add.at(vn, tri[:, k], fn)
+    vn /= np.maximum(np.linalg.norm(vn, axis=1, keepdims=True), 1e-12)
+    nrm = buf.add(vn[R].astype(np.float32), 5126, "VEC3", 34962)
     jnt = buf.add(joints[R], 5123, "VEC4", 34962)
     wgt = buf.add(w[R], 5126, "VEC4", 34962)
     uvacc = buf.add(uv, 5126, "VEC2", 34962) if uv is not None else None
@@ -175,7 +182,7 @@ def main():
     gltf = dict(
         asset=dict(version="2.0", generator="toyxyz_RGBMocap seed-linux-headless gemx_to_glb"),
         scene=0, scenes=[dict(nodes=roots + [mesh_node])], nodes=nodes,
-        meshes=[dict(name="SOMA", primitives=[dict(attributes=dict(POSITION=pos, JOINTS_0=jnt, WEIGHTS_0=wgt,
+        meshes=[dict(name="SOMA", primitives=[dict(attributes=dict(POSITION=pos, NORMAL=nrm, JOINTS_0=jnt, WEIGHTS_0=wgt,
                                                                     **(dict(TEXCOORD_0=uvacc) if uvacc is not None else {})),
                                                      indices=idx, **(dict(material=0) if tex else {}),
                                                      **(dict(targets=targets) if targets else {}))],
