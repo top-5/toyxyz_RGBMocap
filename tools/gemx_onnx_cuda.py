@@ -129,7 +129,8 @@ def detector_class(original, derived):
 
         def detect(self, img_bgr):
             padded, ratio = self._preprocess(img_bgr)
-            image = torch.from_numpy(padded.transpose(2, 0, 1)[None].astype(np.float32)).to('cuda')
+            # ORT reads the bound pointer as dense channel-first memory; a permuted tensor keeps HWC strides.
+            image = torch.from_numpy(padded).to('cuda').permute(2, 0, 1)[None].float().contiguous()
             binding = self.sess.io_binding()
             binding.bind_input(self.sess.get_inputs()[0].name, 'cuda', 0, np.float32,
                                tuple(image.shape), image.data_ptr())
